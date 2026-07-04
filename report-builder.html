@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Problem / Solution Report Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1d2530;
+    --paper:#f2f3f0;
+    --card:#ffffff;
+    --line:#d8dbd5;
+    --muted:#6b7280;
+    --problem:#c2410c;        /* burnt amber — issue */
+    --problem-bg:#fdf0e7;
+    --solution:#0f766e;       /* deep teal — fix */
+    --solution-bg:#e7f4f2;
+    --accent:#1d2530;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:'Barlow',system-ui,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    padding-bottom:110px;
+  }
+  header{
+    background:var(--ink);
+    color:#fff;
+    padding:20px 16px 18px;
+  }
+  header h1{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;
+    font-size:26px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    line-height:1.1;
+  }
+  header p{color:#9aa4b2;font-size:13px;margin-top:4px}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:16px;
+  }
+  .section-head{
+    display:flex;align-items:center;gap:10px;margin-bottom:12px;
+  }
+  .badge{
+    font-family:'Barlow Condensed',sans-serif;
+    font-weight:700;font-size:14px;letter-spacing:.08em;
+    text-transform:uppercase;
+    padding:4px 10px;border-radius:5px;color:#fff;
+  }
+  .badge.problem{background:var(--problem)}
+  .badge.solution{background:var(--solution)}
+  .badge.meta{background:var(--accent)}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:10px 0 4px}
+  input[type=text], textarea{
+    width:100%;border:1px solid var(--line);border-radius:7px;
+    padding:10px 12px;font:inherit;font-size:15px;background:#fbfbfa;
+  }
+  input:focus, textarea:focus{outline:2px solid var(--ink);outline-offset:-1px}
+  textarea{min-height:84px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(max-width:480px){.row{grid-template-columns:1fr}}
+
+  /* photos */
+  .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+  .photo{
+    border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;
+    display:flex;flex-direction:column;
+  }
+  .photo img{width:100%;height:110px;object-fit:cover;display:block}
+  .photo input{
+    border:none;border-top:1px solid var(--line);border-radius:0;
+    font-size:13px;padding:8px 10px;background:#fff;
+  }
+  .photo .del{
+    border:none;border-top:1px solid var(--line);background:#fff;color:#b91c1c;
+    font-size:12px;font-weight:600;padding:6px;cursor:pointer;
+  }
+  .add-photo{
+    display:inline-flex;align-items:center;gap:8px;margin-top:12px;
+    border:1.5px dashed var(--line);border-radius:8px;padding:10px 14px;
+    font-size:14px;font-weight:600;color:var(--muted);background:transparent;cursor:pointer;
+  }
+  .add-photo:active{background:#eee}
+
+  /* solutions */
+  .solution-block{
+    border:1px solid var(--line);border-left:4px solid var(--solution);
+    border-radius:8px;padding:12px;margin-top:12px;background:#fdfefe;
+    position:relative;
+  }
+  .solution-block .remove-sol{
+    position:absolute;top:8px;right:8px;border:none;background:transparent;
+    color:#b91c1c;font-size:13px;font-weight:600;cursor:pointer;padding:4px;
+  }
+  .sol-title{
+    font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--solution);
+  }
+  .btn{
+    font:inherit;font-weight:600;border:none;border-radius:8px;
+    padding:12px 18px;cursor:pointer;font-size:15px;
+  }
+  .btn.ghost{background:transparent;border:1.5px solid var(--solution);color:var(--solution);margin-top:12px}
+  .btn.primary{background:var(--ink);color:#fff;width:100%;font-size:16px}
+  .footerbar{
+    position:fixed;left:0;right:0;bottom:0;background:#fff;
+    border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .footerbar .inner{max-width:760px;margin:0 auto;display:flex;gap:10px}
+  .status{font-size:12px;color:var(--muted);text-align:center;margin-top:6px;min-height:14px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap" style="padding:0 0">
+    <h1>Problem / Solution Report</h1>
+    <p>Document the issue, record the fixes, export a tagged PDF.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- META -->
+  <div class="card">
+    <div class="section-head"><span class="badge meta">Report Info</span></div>
+    <label>Report title</label>
+    <input type="text" id="rTitle" placeholder="e.g. Conveyor belt misalignment – Line 3">
+    <div class="row">
+      <div>
+        <label>Reference / No.</label>
+        <input type="text" id="rRef" placeholder="MR-2026-014">
+      </div>
+      <div>
+        <label>Date</label>
+        <input type="text" id="rDate">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Prepared by</label>
+        <input type="text" id="rAuthor" placeholder="Technician name">
+      </div>
+      <div>
+        <label>Location / Equipment</label>
+        <input type="text" id="rLoc" placeholder="Plant A – Compressor room">
+      </div>
+    </div>
+  </div>
+
+  <!-- PROBLEM -->
+  <div class="card">
+    <div class="section-head"><span class="badge problem">1 · Problem</span></div>
+    <label>Problem description</label>
+    <textarea id="pDesc" placeholder="Describe what was found, symptoms, impact…"></textarea>
+    <div class="photo-grid" id="pPhotos"></div>
+    <button class="add-photo" onclick="pickPhotos('problem')">📷 Add problem photos</button>
+    <p class="hint">Each photo gets a tag (P1, P2…) — edit the caption to describe it.</p>
+  </div>
+
+  <!-- SOLUTIONS -->
+  <div class="card">
+    <div class="section-head"><span class="badge solution">2 · Solution</span></div>
+    <div id="solutions"></div>
+    <button class="btn ghost" onclick="addSolution()">＋ Add another solution</button>
+  </div>
+
+</div>
+
+<div class="footerbar">
+  <div class="inner" style="flex-direction:column">
+    <button class="btn primary" onclick="exportPDF()">Generate PDF report</button>
+    <div class="status" id="status"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+<script>
+const state = {
+  problemPhotos: [],           // {src, tag, caption}
+  solutions: []                // {desc, photos:[{src, tag, caption}]}
+};
+let pickTarget = null;         // 'problem' or solution index
+
+document.getElementById('rDate').value = new Date().toISOString().slice(0,10);
+
+/* ---------- solutions ---------- */
+function addSolution(){
+  state.solutions.push({desc:'', photos:[]});
+  renderSolutions();
+}
+function removeSolution(i){
+  if(!confirm('Remove Solution '+(i+1)+'?')) return;
+  state.solutions.splice(i,1);
+  renderSolutions();
+}
+function renderSolutions(){
+  const host = document.getElementById('solutions');
+  host.innerHTML = '';
+  state.solutions.forEach((sol, i)=>{
+    const div = document.createElement('div');
+    div.className = 'solution-block';
+    div.innerHTML = `
+      <button class="remove-sol" onclick="removeSolution(${i})">✕ remove</button>
+      <div class="sol-title">Solution ${i+1}</div>
+      <label>Description</label>
+      <textarea oninput="state.solutions[${i}].desc=this.value" placeholder="Describe the action taken or proposed…">${escapeHtml(sol.desc)}</textarea>
+      <div class="photo-grid" id="solPhotos${i}"></div>
+      <button class="add-photo" onclick="pickPhotos(${i})">📷 Add solution photos</button>`;
+    host.appendChild(div);
+    renderPhotos(sol.photos, document.getElementById('solPhotos'+i), 'S'+(i+1));
+  });
+}
+function escapeHtml(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+/* ---------- photos ---------- */
+function pickPhotos(target){
+  pickTarget = target;
+  document.getElementById('fileInput').click();
+}
+document.getElementById('fileInput').addEventListener('change', async e=>{
+  const files = [...e.target.files];
+  e.target.value = '';
+  let ok = 0, failed = 0;
+  for(let i=0;i<files.length;i++){
+    setStatus(`Processing photo ${i+1} of ${files.length}…`);
+    try{
+      const src = await compressImage(files[i], 1280, 0.8);
+      const entry = {src, caption:''};
+      if(pickTarget === 'problem') state.problemPhotos.push(entry);
+      else state.solutions[pickTarget].photos.push(entry);
+      ok++;
+    }catch(err){
+      console.error('Photo failed:', files[i].name, err);
+      failed++;
+    }
+  }
+  refreshAllPhotos();
+  setStatus(failed ? `${ok} added, ${failed} could not be read.` : '');
+});
+function refreshAllPhotos(){
+  renderPhotos(state.problemPhotos, document.getElementById('pPhotos'), 'P');
+  state.solutions.forEach((sol,i)=>{
+    const host = document.getElementById('solPhotos'+i);
+    if(host) renderPhotos(sol.photos, host, 'S'+(i+1));
+  });
+}
+function renderPhotos(list, host, prefix){
+  host.innerHTML = '';
+  list.forEach((ph, idx)=>{
+    ph.tag = prefix + (prefix==='P' ? (idx+1) : '.'+(idx+1));
+    const d = document.createElement('div');
+    d.className = 'photo';
+    d.innerHTML = `
+      <img src="${ph.src}" alt="${ph.tag}">
+      <input type="text" placeholder="${ph.tag} — caption" value="${escapeHtml(ph.caption)}">
+      <button class="del">Remove ${ph.tag}</button>`;
+    d.querySelector('input').addEventListener('input', ev=> ph.caption = ev.target.value);
+    d.querySelector('.del').addEventListener('click', ()=>{
+      list.splice(idx,1); refreshAllPhotos();
+    });
+    host.appendChild(d);
+  });
+}
+function readAsDataURL(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=> res(r.result);
+    r.onerror = ()=> rej(new Error('Could not read file'));
+    r.readAsDataURL(file);
+  });
+}
+async function compressImage(file, maxDim, quality){
+  const dataUrl = await readAsDataURL(file);
+  return new Promise((res, rej)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      try{
+        let {width:w, height:h} = img;
+        const scale = Math.min(1, maxDim/Math.max(w,h));
+        w = Math.round(w*scale); h = Math.round(h*scale);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img,0,0,w,h);
+        res(c.toDataURL('image/jpeg', quality));
+      }catch(err){ rej(err); }
+    };
+    img.onerror = ()=> rej(new Error('Could not decode image'));
+    img.src = dataUrl;
+  });
+}
+function setStatus(t){document.getElementById('status').textContent = t}
+
+/* ---------- PDF ---------- */
+async function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const PW = 210, M = 15, CW = PW - M*2;
+  let y = 0;
+
+  const title  = val('rTitle') || 'Problem / Solution Report';
+  const ref    = val('rRef'), date = val('rDate'),
+        author = val('rAuthor'), loc = val('rLoc');
+
+  // header band
+  doc.setFillColor(29,37,48); doc.rect(0,0,PW,26,'F');
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(15);
+  doc.text(title, M, 12, {maxWidth: CW});
+  doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(190,198,208);
+  const metaLine = [ref && 'Ref: '+ref, date && 'Date: '+date, author && 'By: '+author, loc && loc].filter(Boolean).join('   •   ');
+  doc.text(metaLine || ' ', M, 20, {maxWidth: CW});
+  y = 34;
+
+  function ensure(space){
+    if(y + space > 285){ doc.addPage(); y = 20; }
+  }
+  function sectionBar(label, rgb){
+    ensure(14);
+    doc.setFillColor(...rgb); doc.rect(M, y, CW, 8, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+    doc.text(label.toUpperCase(), M+3, y+5.5);
+    y += 13;
+  }
+  function bodyText(text){
+    if(!text) return;
+    doc.setTextColor(30,30,30); doc.setFont('helvetica','normal'); doc.setFontSize(10.5);
+    const lines = doc.splitTextToSize(text, CW);
+    for(const line of lines){
+      ensure(6);
+      doc.text(line, M, y);
+      y += 5.2;
+    }
+    y += 2;
+  }
+  function imgSize(src){
+    return new Promise(res=>{
+      const im = new Image();
+      im.onload = ()=> res({w:im.width, h:im.height});
+      im.src = src;
+    });
+  }
+  async function photoRow(photos, rgb){
+    const colW = (CW - 6) / 2;          // 2 per row
+    for(let i=0;i<photos.length;i+=2){
+      const pair = photos.slice(i,i+2);
+      // compute heights
+      const dims = await Promise.all(pair.map(p=>imgSize(p.src)));
+      const heights = dims.map(d=> Math.min(70, colW * d.h/d.w));
+      const rowH = Math.max(...heights) + 12;
+      ensure(rowH + 4);
+      pair.forEach((p, j)=>{
+        const x = M + j*(colW+6);
+        const h = heights[j];
+        const w = Math.min(colW, h * dims[j].w/dims[j].h);
+        doc.addImage(p.src, 'JPEG', x, y, w, h);
+        // tag chip
+        doc.setFillColor(...rgb);
+        doc.roundedRect(x, y + h + 1.5, 14, 6, 1, 1, 'F');
+        doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(8);
+        doc.text(p.tag, x+7, y + h + 5.7, {align:'center'});
+        // caption
+        doc.setTextColor(70,70,70); doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+        doc.text(doc.splitTextToSize(p.caption || '', colW - 16), x + 16, y + h + 5.7);
+      });
+      y += rowH + 4;
+    }
+  }
+
+  setStatus('Building PDF…');
+  try{
+    // PROBLEM
+    sectionBar('Problem', [194,65,12]);
+    bodyText(val('pDesc'));
+    await photoRow(state.problemPhotos, [194,65,12]);
+
+    // SOLUTIONS
+    sectionBar('Solution', [15,118,110]);
+    if(state.solutions.length === 0) bodyText('—');
+    for(let i=0;i<state.solutions.length;i++){
+      const s = state.solutions[i];
+      ensure(10);
+      doc.setTextColor(15,118,110); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+      doc.text('Solution ' + (i+1), M, y); y += 6;
+      bodyText(s.desc);
+      await photoRow(s.photos, [15,118,110]);
+      y += 2;
+    }
+
+    // footer page numbers
+    const pages = doc.getNumberOfPages();
+    for(let p=1;p<=pages;p++){
+      doc.setPage(p);
+      doc.setTextColor(150); doc.setFontSize(8); doc.setFont('helvetica','normal');
+      doc.text(`${title}  —  page ${p}/${pages}`, PW/2, 292, {align:'center'});
+    }
+
+    const fname = (ref || title).replace(/[^\w\-]+/g,'_').slice(0,50) + '.pdf';
+    const blob = doc.output('blob');
+    await deliverPDF(blob, fname);
+  }catch(err){
+    console.error(err);
+    setStatus('Error building PDF — check console.');
+  }
+}
+function val(id){return document.getElementById(id).value.trim()}
+
+/* Deliver the PDF: iPhone share sheet → download → open in new tab */
+async function deliverPDF(blob, fname){
+  const file = new File([blob], fname, {type:'application/pdf'});
+
+  // 1) Native share sheet (best on iPhone: save to Files, Mail, SharePoint app…)
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file], title:fname});
+      setStatus('Shared: ' + fname);
+      return;
+    }catch(e){
+      if(e.name === 'AbortError'){ setStatus('Share cancelled.'); return; }
+      // fall through to download
+    }
+  }
+
+  // 2) Normal download via blob link
+  try{
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    setStatus('PDF saved: ' + fname);
+    return;
+  }catch(e){ /* fall through */ }
+
+  // 3) Last resort: open in a new tab so it can be saved manually
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank');
+  if(win){ setStatus('PDF opened in new tab — save it from there.'); }
+  else{ setStatus('Downloads are blocked in this environment. Host this file on your own site (e.g. GitHub Pages / SharePoint) and it will work.'); }
+}
+
+/* start with one solution block */
+addSolution();
+</script>
+</body>
+</html>
